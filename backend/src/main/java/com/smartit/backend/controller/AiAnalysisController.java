@@ -1,6 +1,5 @@
 package com.smartit.backend.controller;
 
-import com.smartit.backend.dto.request.AiAnalysisRequest;
 import com.smartit.backend.dto.request.AiAnalysisReviewRequest;
 import com.smartit.backend.dto.response.AiAnalysisResponse;
 import com.smartit.backend.service.AiAnalysisService;
@@ -24,12 +23,11 @@ public class AiAnalysisController {
 
     @PostMapping("/api/v1/tickets/{ticketId}/ai-analysis")
     public ResponseEntity<AiAnalysisResponse> create(
-            @PathVariable Long ticketId,
-            @Valid @RequestBody AiAnalysisRequest request) {
-
+            @PathVariable Long ticketId) {
+    
         AiAnalysisResponse response =
-                analysisService.create(ticketId, request);
-
+                analysisService.create(ticketId);
+    
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);

@@ -13,7 +13,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
-import com.smartit.backend.entity.Ticket;
 import com.smartit.backend.dto.response.TicketRecentResponse;
 
 import java.util.List;
