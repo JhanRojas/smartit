@@ -1,6 +1,5 @@
 package com.smartit.backend.controller;
 
-import com.smartit.backend.dto.request.AiAnalysisRequest;
 import com.smartit.backend.dto.request.AiAnalysisReviewRequest;
 import com.smartit.backend.dto.response.AiAnalysisResponse;
 import com.smartit.backend.service.AiAnalysisService;
@@ -9,6 +8,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,11 +24,10 @@ public class AiAnalysisController {
 
     @PostMapping("/api/v1/tickets/{ticketId}/ai-analysis")
     public ResponseEntity<AiAnalysisResponse> create(
-            @PathVariable Long ticketId,
-            @Valid @RequestBody AiAnalysisRequest request) {
+            @PathVariable Long ticketId) {
 
         AiAnalysisResponse response =
-                analysisService.create(ticketId, request);
+                analysisService.create(ticketId);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -47,13 +46,15 @@ public class AiAnalysisController {
     @PatchMapping("/api/v1/ai-analysis/{analysisId}/review")
     public ResponseEntity<AiAnalysisResponse> review(
             @PathVariable Long analysisId,
-            @RequestParam Long reviewerId,
+            Authentication authentication,
             @Valid @RequestBody AiAnalysisReviewRequest request) {
+
+        String reviewerEmail = authentication.getName();
 
         AiAnalysisResponse response =
                 analysisService.review(
                         analysisId,
-                        reviewerId,
+                        reviewerEmail,
                         request.accepted()
                 );
 
