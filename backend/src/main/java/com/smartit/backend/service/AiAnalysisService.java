@@ -112,9 +112,9 @@ public class AiAnalysisService {
 
     @Transactional
     public AiAnalysisResponse review(
-            Long analysisId,
-            Long reviewerId,
-            Boolean accepted) {
+        Long analysisId,
+        String reviewerEmail,
+        Boolean accepted) {
     
         // 1. Validar que se haya enviado una decisión
         if (accepted == null) {
@@ -128,9 +128,9 @@ public class AiAnalysisService {
                         new IllegalArgumentException("Análisis no encontrado"));
     
         // 3. Buscar al usuario que revisa
-        User reviewer = userRepository.findById(reviewerId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Usuario revisor no encontrado"));
+        User reviewer = userRepository.findByEmail(reviewerEmail)
+        .orElseThrow(() ->
+                new IllegalArgumentException("Usuario revisor no encontrado"));
     
         if (!Boolean.TRUE.equals(reviewer.getActive())) {
             throw new IllegalArgumentException("El usuario está inactivo");
