@@ -1,0 +1,95 @@
+name: SmartIT - Continuous Integration
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+      - 'feature/**'
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend - Build React
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+  backend:
+    name: Backend - Build and Test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_DB: smartit_db
+          POSTGRES_USER: smartit
+          POSTGRES_PASSWORD: smartit_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U smartit -d smartit_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/smartit_db
+      DB_USERNAME: smartit
+      DB_PASSWORD: smartit_ci_password
+      JWT_SECRET: smartit_ci_test_secret_key_2026_12345678901234567890
+      SMARTIT_ADMIN_EMAIL: admin@smartit.test
+      SMARTIT_ADMIN_PASSWORD: SmartIT_CI_Admin_2026
+      GROQ_API_KEY: ci-placeholder
+      GROQ_BASE_URL: https://api.groq.com/openai/v1
+      GROQ_MODEL: llama-3.3-70b-versatile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize database schema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          PGPASSWORD="$DB_PASSWORD" psql \
+            -h localhost \
+            -U "$DB_USERNAME" \
+            -d smartit_db \
+            -v ON_ERROR_STOP=1 \
+            -f database/scripts/01_schema.sql
+
+      - name: Configure Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Build and test backend
+        working-directory: backend
+        run: mvn -B clean verify
