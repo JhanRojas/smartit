@@ -8,4 +8,15 @@ const api = axios.create({
   timeout: 15000,
 });
 
+// Incorporar JWT automáticamente en las solicitudes.
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("smartit_token");
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+});
+
 export default api;

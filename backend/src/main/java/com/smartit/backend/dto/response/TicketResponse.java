@@ -20,8 +20,9 @@ public record TicketResponse(
     String priorityCode,
     String priorityName,
 
+    String assignedTechnicianName,
+
     String resolution,
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt
-
 ) {}

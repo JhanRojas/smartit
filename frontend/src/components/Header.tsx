@@ -1,6 +1,30 @@
-import { Bell, Search, ChevronDown } from "lucide-react";
+import { Bell, Search, LogOut } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
 
 export default function Header() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const fullName = user
+    ? `${user.firstName} ${user.lastName}`
+    : "Usuario";
+
+  const roleLabels: Record<string, string> = {
+    ADMIN: "Administrador",
+    TECH: "Técnico TI",
+    USER: "Usuario",
+  };
+
+  const initials = user
+    ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()
+    : "U";
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
+
   return (
     <header className="header">
       <div className="header-search">
@@ -21,12 +45,22 @@ export default function Header() {
         <div className="header-divider" />
 
         <div className="user-profile">
-          <div className="user-avatar">JR</div>
+          <div className="user-avatar">{initials}</div>
+
           <div className="user-info">
-            <strong>Administrador</strong>
-            <span>Administrador TI</span>
+            <strong>{fullName}</strong>
+            <span>{roleLabels[user?.role ?? "USER"]}</span>
           </div>
-          <ChevronDown size={17} />
+
+          <button
+            type="button"
+            className="header-logout"
+            onClick={handleLogout}
+            title="Cerrar sesión"
+            aria-label="Cerrar sesión"
+          >
+            <LogOut size={18} />
+          </button>
         </div>
       </div>
     </header>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
   Plus,
@@ -9,89 +9,10 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
+  Loader2,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-
-type Incident = {
-  id: string;
-  title: string;
-  description: string;
-  reporterEmail: string;
-  category: string;
-  priority: string;
-  status: string;
-  assignedTo: string;
-  date: string;
-};
-
-const initialIncidents: Incident[] = [
-  {
-    id: "INC-1024",
-    title: "Error de conexión con servidor",
-    description: "El servidor principal presenta errores de conexión.",
-    reporterEmail: "juan@empresa.com",
-    category: "Infraestructura",
-    priority: "CRITICAL",
-    status: "OPEN",
-    assignedTo: "Carlos Mendoza",
-    date: "22/11/2026",
-  },
-  {
-    id: "INC-1023",
-    title: "Problemas de acceso al sistema",
-    description: "Los usuarios no pueden ingresar al aplicativo.",
-    reporterEmail: "maria@empresa.com",
-    category: "Aplicaciones",
-    priority: "HIGH",
-    status: "IN_PROGRESS",
-    assignedTo: "Luis Torres",
-    date: "22/11/2026",
-  },
-  {
-    id: "INC-1022",
-    title: "Instalación de software",
-    description: "Solicitud de instalación de software corporativo.",
-    reporterEmail: "pedro@empresa.com",
-    category: "Software",
-    priority: "MEDIUM",
-    status: "RESOLVED",
-    assignedTo: "Ana García",
-    date: "21/11/2026",
-  },
-  {
-    id: "INC-1021",
-    title: "Lentitud en la red corporativa",
-    description: "Se presenta lentitud en diferentes áreas.",
-    reporterEmail: "soporte@empresa.com",
-    category: "Redes",
-    priority: "HIGH",
-    status: "IN_PROGRESS",
-    assignedTo: "Carlos Mendoza",
-    date: "21/11/2026",
-  },
-  {
-    id: "INC-1020",
-    title: "Error al imprimir documentos",
-    description: "La impresora del área administrativa no responde.",
-    reporterEmail: "ana@empresa.com",
-    category: "Hardware",
-    priority: "LOW",
-    status: "CLOSED",
-    assignedTo: "Luis Torres",
-    date: "20/11/2026",
-  },
-  {
-    id: "INC-1019",
-    title: "Falla en correo electrónico",
-    description: "No se pueden enviar correos desde Outlook.",
-    reporterEmail: "soporte@empresa.com",
-    category: "Aplicaciones",
-    priority: "CRITICAL",
-    status: "OPEN",
-    assignedTo: "Sin asignar",
-    date: "20/11/2026",
-  },
-];
+import { ticketService, type Ticket } from "../services/ticketService";
 
 const priorityLabels: Record<string, string> = {
   CRITICAL: "Crítica",
@@ -103,55 +24,94 @@ const priorityLabels: Record<string, string> = {
 const statusLabels: Record<string, string> = {
   OPEN: "Abierta",
   IN_PROGRESS: "En proceso",
+  PENDING: "Pendiente",
   RESOLVED: "Resuelta",
   CLOSED: "Cerrada",
 };
 
+function formatDate(value: string) {
+  if (!value) return "—";
+
+  return new Intl.DateTimeFormat("es-PE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
 export default function Incidents() {
-  const [incidents] = useState(initialIncidents);
+  const [incidents, setIncidents] = useState<Ticket[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
 
+  const loadIncidents = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await ticketService.getTickets();
+      setIncidents(data);
+    } catch (err) {
+      console.error("Error al cargar incidencias:", err);
+      setError(
+        "No fue posible cargar las incidencias. Verifica la conexión con el servidor."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadIncidents();
+  }, [loadIncidents]);
+
   const filteredIncidents = useMemo(() => {
     return incidents.filter((incident) => {
       const searchMatch =
-        incident.id.toLowerCase().includes(search.toLowerCase()) ||
+        incident.ticketNumber.toLowerCase().includes(search.toLowerCase()) ||
         incident.title.toLowerCase().includes(search.toLowerCase()) ||
-        incident.reporterEmail.toLowerCase().includes(search.toLowerCase());
+        incident.reporterName.toLowerCase().includes(search.toLowerCase());
 
       const priorityMatch =
         priorityFilter === "ALL" ||
-        incident.priority === priorityFilter;
+        incident.priorityCode === priorityFilter;
 
       const statusMatch =
         statusFilter === "ALL" ||
-        incident.status === statusFilter;
+        incident.statusCode === statusFilter;
 
       const categoryMatch =
         categoryFilter === "ALL" ||
-        incident.category === categoryFilter;
+        (incident.categoryName ?? "Sin categoría") === categoryFilter;
 
       return searchMatch && priorityMatch && statusMatch && categoryMatch;
     });
   }, [incidents, search, priorityFilter, statusFilter, categoryFilter]);
 
   const countOpen = incidents.filter(
-    (item) => item.status === "OPEN"
+    (item) => item.statusCode === "OPEN"
   ).length;
 
   const countProgress = incidents.filter(
-    (item) => item.status === "IN_PROGRESS"
+    (item) => item.statusCode === "IN_PROGRESS"
   ).length;
 
   const countResolved = incidents.filter(
-    (item) => item.status === "RESOLVED"
+    (item) => item.statusCode === "RESOLVED"
   ).length;
 
   const countCritical = incidents.filter(
-    (item) => item.priority === "CRITICAL"
+    (item) => item.priorityCode === "CRITICAL"
   ).length;
+
+  const categories = Array.from(
+    new Set(incidents.map((item) => item.categoryName ?? "Sin categoría"))
+  );
 
   function resetFilters() {
     setSearch("");
@@ -162,11 +122,12 @@ export default function Incidents() {
 
   return (
     <div className="incidents-page">
-
       <div className="page-heading">
         <div>
           <h1>Gestión de incidencias</h1>
-          <p>Administra, consulta y realiza seguimiento de las incidencias TI.</p>
+          <p>
+            Administra, consulta y realiza seguimiento de las incidencias TI.
+          </p>
         </div>
 
         <Link to="/incidents/new" className="primary-button">
@@ -175,10 +136,7 @@ export default function Incidents() {
         </Link>
       </div>
 
-      {/* RESUMEN */}
-
       <section className="incident-summary">
-
         <div className="summary-card">
           <div className="summary-icon blue">
             <AlertCircle size={21} />
@@ -228,13 +186,9 @@ export default function Incidents() {
             <strong>{countCritical}</strong>
           </div>
         </div>
-
       </section>
 
-      {/* FILTROS */}
-
       <section className="content-card incidents-list-card">
-
         <div className="incident-list-heading">
           <div>
             <h3>Listado de incidencias</h3>
@@ -247,7 +201,6 @@ export default function Incidents() {
         </div>
 
         <div className="incident-filters">
-
           <div className="incident-search">
             <Search size={18} />
             <input
@@ -276,6 +229,7 @@ export default function Incidents() {
             <option value="ALL">Todos los estados</option>
             <option value="OPEN">Abierta</option>
             <option value="IN_PROGRESS">En proceso</option>
+            <option value="PENDING">Pendiente</option>
             <option value="RESOLVED">Resuelta</option>
             <option value="CLOSED">Cerrada</option>
           </select>
@@ -285,11 +239,11 @@ export default function Incidents() {
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
             <option value="ALL">Todas las categorías</option>
-            <option value="Infraestructura">Infraestructura</option>
-            <option value="Aplicaciones">Aplicaciones</option>
-            <option value="Software">Software</option>
-            <option value="Redes">Redes</option>
-            <option value="Hardware">Hardware</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
           </select>
 
           <button
@@ -300,14 +254,10 @@ export default function Incidents() {
             <Filter size={17} />
             Limpiar
           </button>
-
         </div>
-
-        {/* TABLA */}
 
         <div className="table-wrapper">
           <table className="incidents-table management-table">
-
             <thead>
               <tr>
                 <th>CÓDIGO</th>
@@ -322,56 +272,83 @@ export default function Incidents() {
             </thead>
 
             <tbody>
-              {filteredIncidents.map((incident) => (
-                <tr key={incident.id}>
+              {!loading &&
+                !error &&
+                filteredIncidents.map((incident) => (
+                  <tr key={incident.id}>
+                    <td className="incident-id">
+                      {incident.ticketNumber}
+                    </td>
 
-                  <td className="incident-id">
-                    {incident.id}
-                  </td>
+                    <td>
+                      <div className="management-title">
+                        <strong>{incident.title}</strong>
+                        <span>{incident.reporterName}</span>
+                      </div>
+                    </td>
 
-                  <td>
-                    <div className="management-title">
-                      <strong>{incident.title}</strong>
-                      <span>{incident.reporterEmail}</span>
-                    </div>
-                  </td>
+                    <td>{incident.categoryName ?? "Sin categoría"}</td>
 
-                  <td>{incident.category}</td>
+                    <td>
+                      <span
+                        className={`priority-badge ${incident.priorityCode.toLowerCase()}`}
+                      >
+                        {priorityLabels[incident.priorityCode] ??
+                          incident.priorityName}
+                      </span>
+                    </td>
 
-                  <td>
-                    <span className={`priority-badge ${incident.priority.toLowerCase()}`}>
-                      {priorityLabels[incident.priority]}
-                    </span>
-                  </td>
+                    <td>
+                      <span
+                        className={`status-badge ${incident.statusCode.toLowerCase()}`}
+                      >
+                        {statusLabels[incident.statusCode] ??
+                          incident.statusName}
+                      </span>
+                    </td>
 
-                  <td>
-                    <span className={`status-badge ${incident.status.toLowerCase()}`}>
-                      {statusLabels[incident.status]}
-                    </span>
-                  </td>
+                    <td>
+                      {incident.assignedTechnicianName ?? "Sin asignar"}
+                    </td>
 
-                  <td>{incident.assignedTo}</td>
+                    <td className="date-cell">
+                      {formatDate(incident.createdAt)}
+                    </td>
 
-                  <td className="date-cell">{incident.date}</td>
-
-                  <td>
-                    <Link
-                      to={`/incidents/${incident.id}`}
-                      className="view-button"
-                      title="Consultar incidencia"
-                      aria-label={`Consultar ${incident.id}`}
-                    >
-                      <Eye size={17} />
-                    </Link>
-                  </td>
-
-                </tr>
-              ))}
+                    <td>
+                      <Link
+                        to={`/incidents/${incident.id}`}
+                        className="view-button"
+                        title="Consultar incidencia"
+                        aria-label={`Consultar ${incident.ticketNumber}`}
+                      >
+                        <Eye size={17} />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
-
           </table>
 
-          {filteredIncidents.length === 0 && (
+          {loading && (
+            <div className="empty-incidents">
+              <Loader2 size={30} className="spin" />
+              <strong>Cargando incidencias...</strong>
+            </div>
+          )}
+
+          {error && (
+            <div className="empty-incidents">
+              <XCircle size={30} />
+              <strong>{error}</strong>
+              <button className="filter-reset" onClick={loadIncidents}>
+                <RefreshCw size={16} />
+                Reintentar
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && filteredIncidents.length === 0 && (
             <div className="empty-incidents">
               <XCircle size={30} />
               <strong>No se encontraron incidencias</strong>
@@ -379,14 +356,12 @@ export default function Incidents() {
             </div>
           )}
         </div>
-
       </section>
 
       <div className="dashboard-note">
         <AlertCircle size={16} />
-        Información de demostración. La información real se obtendrá del backend.
+        Información obtenida desde el backend de SmartIT.
       </div>
-
     </div>
   );
 }
