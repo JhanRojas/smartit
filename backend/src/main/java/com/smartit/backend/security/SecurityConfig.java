@@ -84,7 +84,7 @@ public class SecurityConfig {
                 new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-                List.of("http://localhost:5173","http://localhost:8081")
+                List.of("http://localhost:5173","http://localhost:8081", "https://smartit-frontend.onrender.com")
         );
 
         configuration.setAllowedMethods(
