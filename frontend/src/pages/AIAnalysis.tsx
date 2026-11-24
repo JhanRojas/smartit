@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   BrainCircuit,
   Sparkles,
@@ -6,155 +6,194 @@ import {
   CheckCircle2,
   Clock,
   Server,
-  ShieldAlert,
-  ArrowRight,
   Activity,
-  Lightbulb,
   Monitor,
+  Lightbulb,
+  Loader2,
+  XCircle,
 } from "lucide-react";
 
-type AnalysisResult = {
-  category: string;
-  priority: string;
-  impact: string;
-  urgency: string;
-  confidence: number;
-  justification: string;
-  recommendation: string[];
-};
-
-type PendingIncident = {
-  id: string;
-  title: string;
-  description: string;
-  reporter: string;
-  date: string;
-};
-
-const pendingIncidents: PendingIncident[] = [
-  {
-    id: "INC-1024",
-    title: "Error de conexión con servidor IBM WAS",
-    description:
-      "El servidor de aplicaciones presenta errores de conexión y los usuarios no pueden acceder al sistema corporativo. Se reportan errores HTTP 503.",
-    reporter: "soporte@empresa.com",
-    date: "22/11/2026",
-  },
-  {
-    id: "INC-1023",
-    title: "Problemas de acceso al sistema",
-    description:
-      "Los usuarios no pueden ingresar al aplicativo corporativo. El sistema devuelve un mensaje de autenticación fallida.",
-    reporter: "maria@empresa.com",
-    date: "22/11/2026",
-  },
-  {
-    id: "INC-1021",
-    title: "Lentitud en la red corporativa",
-    description:
-      "Se presenta lentitud en la red corporativa y dificultades para acceder a los recursos compartidos.",
-    reporter: "soporte@empresa.com",
-    date: "21/11/2026",
-  },
-];
-
-const demoResults: Record<string, AnalysisResult> = {
-  "INC-1024": {
-    category: "Infraestructura",
-    priority: "CRITICAL",
-    impact: "Alto",
-    urgency: "Alta",
-    confidence: 96,
-    justification:
-      "La indisponibilidad del servidor de aplicaciones y los errores HTTP 503 pueden afectar el acceso de múltiples usuarios a los servicios corporativos. Se requiere atención prioritaria.",
-    recommendation: [
-      "Verificar el estado de los servidores IBM WebSphere Application Server.",
-      "Revisar los logs SystemOut.log y SystemErr.log para identificar errores.",
-      "Validar la conectividad entre el balanceador y los servidores de aplicaciones.",
-      "Comprobar el estado de los servicios y recursos de infraestructura.",
-    ],
-  },
-
-  "INC-1023": {
-    category: "Aplicaciones",
-    priority: "HIGH",
-    impact: "Medio",
-    urgency: "Alta",
-    confidence: 91,
-    justification:
-      "Los errores de autenticación impiden que los usuarios accedan al aplicativo. Es necesario verificar los mecanismos de autenticación y los servicios asociados.",
-    recommendation: [
-      "Revisar los registros de autenticación del aplicativo.",
-      "Verificar la disponibilidad del servicio de identidad.",
-      "Comprobar la configuración de sesiones y credenciales.",
-    ],
-  },
-
-  "INC-1021": {
-    category: "Redes",
-    priority: "MEDIUM",
-    impact: "Medio",
-    urgency: "Media",
-    confidence: 88,
-    justification:
-      "La lentitud reportada puede estar relacionada con problemas de conectividad, saturación de recursos o latencia en la infraestructura de red.",
-    recommendation: [
-      "Verificar la utilización de ancho de banda.",
-      "Medir latencia y pérdida de paquetes.",
-      "Revisar los equipos de red y sus registros.",
-    ],
-  },
-};
+import { ticketService, type Ticket } from "../services/ticketService";
+import {
+  aiAnalysisService,
+  type AiAnalysis,
+} from "../services/aiAnalysisService";
 
 const priorityLabels: Record<string, string> = {
   CRITICAL: "Crítica",
+  CRITICA: "Crítica",
+  CRITICAL_PRIORITY: "Crítica",
   HIGH: "Alta",
+  ALTA: "Alta",
   MEDIUM: "Media",
+  MEDIA: "Media",
   LOW: "Baja",
+  BAJA: "Baja",
 };
 
 const priorityColors: Record<string, string> = {
   CRITICAL: "critical",
+  CRITICA: "critical",
   HIGH: "high",
+  ALTA: "high",
   MEDIUM: "medium",
+  MEDIA: "medium",
   LOW: "low",
+  BAJA: "low",
 };
 
-export default function AIAnalysis() {
-  const [selectedId, setSelectedId] = useState("INC-1024");
-  const [result, setResult] = useState<AnalysisResult | null>(null);
-  const [analyzedId, setAnalyzedId] = useState("");
+function formatDate(value: string) {
+  return new Date(value).toLocaleString("es-PE", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
 
-  const selectedIncident = pendingIncidents.find(
+function getErrorMessage(error: unknown) {
+  const message = (
+    error as { response?: { data?: { message?: string } } }
+  )?.response?.data?.message;
+
+  return message || "No se pudo completar la operación. Inténtalo nuevamente.";
+}
+
+export default function AIAnalysis() {
+  const [incidents, setIncidents] = useState<Ticket[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [result, setResult] = useState<AiAnalysis | null>(null);
+
+  const [loadingIncidents, setLoadingIncidents] = useState(true);
+  const [loadingAnalysis, setLoadingAnalysis] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const selectedIncident = incidents.find(
     (incident) => incident.id === selectedId
   );
 
-  const handleAnalysis = () => {
+  const loadIncidents = useCallback(async () => {
+    try {
+      setError("");
+      const data = await ticketService.getTickets();
+
+      setIncidents(data);
+
+      if (data.length > 0) {
+        setSelectedId((current) =>
+          current && data.some((ticket) => ticket.id === current)
+            ? current
+            : data[0].id
+        );
+      } else {
+        setSelectedId(null);
+      }
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoadingIncidents(false);
+    }
+  }, []);
+
+  const loadAnalysis = useCallback(async (ticketId: number) => {
+    try {
+      setLoadingAnalysis(true);
+      setError("");
+      setResult(null);
+
+      const analyses = await aiAnalysisService.getAnalyses(ticketId);
+
+      // El backend devuelve los análisis ordenados del más reciente al más antiguo.
+      setResult(analyses.length > 0 ? analyses[0] : null);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoadingAnalysis(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadIncidents();
+  }, [loadIncidents]);
+
+  useEffect(() => {
+    if (selectedId !== null) {
+      loadAnalysis(selectedId);
+    } else {
+      setResult(null);
+    }
+  }, [selectedId, loadAnalysis]);
+
+  const handleSelection = (id: number) => {
+    setSelectedId(id);
+    setSuccess("");
+    setError("");
+  };
+
+  const handleAnalysis = async () => {
     if (!selectedIncident) return;
 
-    const analysis = demoResults[selectedIncident.id];
+    try {
+      setLoadingAnalysis(true);
+      setError("");
+      setSuccess("");
+      setResult(null);
 
-    if (!analysis) {
-      console.error(
-        "No existe un resultado de análisis para:",
+      const analysis = await aiAnalysisService.createAnalysis(
         selectedIncident.id
       );
-      return;
+
+      setResult(analysis);
+      setSuccess("Análisis generado correctamente mediante IA.");
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoadingAnalysis(false);
     }
-
-    setResult(analysis);
-    setAnalyzedId(selectedIncident.id);
   };
 
-  const handleSelection = (id: string) => {
-    setSelectedId(id);
-    setResult(null);
-    setAnalyzedId("");
+  const handleReview = async (accepted: boolean) => {
+    if (!result) return;
+
+    try {
+      setReviewing(true);
+      setError("");
+      setSuccess("");
+
+      const updated = await aiAnalysisService.reviewAnalysis(
+        result.id,
+        accepted
+      );
+
+      setResult(updated);
+
+      if (accepted) {
+        setSuccess(
+          "Análisis aceptado. Las recomendaciones aplicables se actualizaron en la incidencia."
+        );
+      } else {
+        setSuccess("Análisis rechazado correctamente.");
+      }
+
+      // Actualiza los datos de la incidencia por si cambió su categoría o prioridad.
+      const updatedTickets = await ticketService.getTickets();
+      setIncidents(updatedTickets);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setReviewing(false);
+    }
   };
+
+  const confidence = result
+    ? Math.round(Number(result.confidence) * 100)
+    : 0;
+
+  const reviewed = result?.accepted !== null && result?.accepted !== undefined;
 
   return (
     <div className="ai-analysis-page">
-
       <div className="page-heading">
         <div>
           <h1>Análisis inteligente con IA</h1>
@@ -166,21 +205,18 @@ export default function AIAnalysis() {
 
         <div className="ai-status">
           <span className="ai-status-dot" />
-          Motor IA: Modo demostración
+          Motor IA: Groq
         </div>
       </div>
 
-      {/* INDICADORES */}
-
       <section className="ai-summary">
-
         <div className="ai-summary-card">
           <div className="ai-summary-icon blue">
             <BrainCircuit size={21} />
           </div>
           <div>
             <span>Incidencias disponibles</span>
-            <strong>{pendingIncidents.length}</strong>
+            <strong>{incidents.length}</strong>
           </div>
         </div>
 
@@ -190,7 +226,9 @@ export default function AIAnalysis() {
           </div>
           <div>
             <span>Seleccionada</span>
-            <strong>{selectedId}</strong>
+            <strong>
+              {selectedIncident?.ticketNumber || "Ninguna"}
+            </strong>
           </div>
         </div>
 
@@ -201,19 +239,36 @@ export default function AIAnalysis() {
           <div>
             <span>Estado del análisis</span>
             <strong className="analysis-state">
-              {result && analyzedId === selectedId ? "Completado" : "Pendiente"}
+              {loadingAnalysis
+                ? "Procesando"
+                : result
+                  ? reviewed
+                    ? result.accepted
+                      ? "Aceptado"
+                      : "Rechazado"
+                    : "Completado"
+                  : "Pendiente"}
             </strong>
           </div>
         </div>
-
       </section>
 
+      {error && (
+        <div className="ai-result-success" role="alert">
+          <XCircle size={18} />
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="ai-result-success">
+          <CheckCircle2 size={18} />
+          {success}
+        </div>
+      )}
+
       <div className="ai-workspace">
-
-        {/* LISTADO DE INCIDENCIAS */}
-
         <section className="content-card ai-incidents-panel">
-
           <div className="ai-panel-heading">
             <div>
               <h3>Incidencias por analizar</h3>
@@ -223,33 +278,39 @@ export default function AIAnalysis() {
           </div>
 
           <div className="ai-incident-list">
-
-            {pendingIncidents.map((incident) => (
-              <button
-                key={incident.id}
-                className={`ai-incident-item ${selectedId === incident.id ? "selected" : ""
+            {loadingIncidents ? (
+              <p>Cargando incidencias...</p>
+            ) : incidents.length === 0 ? (
+              <p>No hay incidencias disponibles.</p>
+            ) : (
+              incidents.map((incident) => (
+                <button
+                  key={incident.id}
+                  className={`ai-incident-item ${
+                    selectedId === incident.id ? "selected" : ""
                   }`}
-                onClick={() => handleSelection(incident.id)}
-              >
-                <div className="ai-incident-item-top">
-                  <span>{incident.id}</span>
-                  {selectedId === incident.id && (
-                    <span className="selected-indicator">Seleccionada</span>
-                  )}
-                </div>
+                  onClick={() => handleSelection(incident.id)}
+                >
+                  <div className="ai-incident-item-top">
+                    <span>{incident.ticketNumber}</span>
+                    {selectedId === incident.id && (
+                      <span className="selected-indicator">
+                        Seleccionada
+                      </span>
+                    )}
+                  </div>
 
-                <strong>{incident.title}</strong>
+                  <strong>{incident.title}</strong>
 
-                <span className="ai-incident-date">
-                  {incident.date}
-                </span>
-              </button>
-            ))}
-
+                  <span className="ai-incident-date">
+                    {formatDate(incident.createdAt)}
+                  </span>
+                </button>
+              ))
+            )}
           </div>
 
           <div className="ai-analysis-action">
-
             <div className="ai-action-info">
               <Sparkles size={19} />
               <span>Clasificación automática mediante IA</span>
@@ -258,169 +319,185 @@ export default function AIAnalysis() {
             <button
               className="ai-run-button"
               onClick={handleAnalysis}
-              disabled={!selectedIncident}
+              disabled={
+                !selectedIncident || loadingAnalysis || loadingIncidents
+              }
             >
-              <BrainCircuit size={18} />
-              {result && analyzedId === selectedId
-                ? "Volver a analizar"
-                : "Analizar incidencia"}
+              {loadingAnalysis ? (
+                <Loader2 size={18} className="spin" />
+              ) : (
+                <BrainCircuit size={18} />
+              )}
+              {loadingAnalysis ? "Analizando..." : "Analizar incidencia"}
             </button>
-
           </div>
-
         </section>
 
-        {/* PANEL DE RESULTADOS */}
-
         <section className="content-card ai-results-panel">
-
           <div className="ai-panel-heading">
             <div>
               <h3>Resultado del análisis</h3>
               <p>Clasificación y recomendaciones generadas.</p>
             </div>
-
             <Sparkles size={21} />
           </div>
 
-          {!result || analyzedId !== selectedId ? (
-
+          {loadingAnalysis ? (
+            <div className="ai-empty-state">
+              <Loader2 size={38} className="spin" />
+              <h3>Analizando incidencia</h3>
+              <p>El servicio de IA está procesando la información.</p>
+            </div>
+          ) : !result ? (
             <div className="ai-empty-state">
               <div className="ai-empty-icon">
                 <BrainCircuit size={42} />
               </div>
 
               <h3>Esperando análisis</h3>
-
               <p>
-                Selecciona una incidencia y presiona
-                "Analizar incidencia" para visualizar
-                la clasificación y las recomendaciones.
+                Selecciona una incidencia y presiona "Analizar
+                incidencia" para generar un diagnóstico con IA.
               </p>
 
               <div className="ai-empty-steps">
                 <span><CheckCircle2 size={16} /> Identificación del problema</span>
                 <span><CheckCircle2 size={16} /> Clasificación de categoría</span>
                 <span><CheckCircle2 size={16} /> Evaluación de prioridad</span>
-                <span><CheckCircle2 size={16} /> Generación de recomendaciones</span>
+                <span><CheckCircle2 size={16} /> Generación de explicación</span>
               </div>
             </div>
-
           ) : (
-
             <div className="ai-result-content">
-
               <div className="ai-result-success">
                 <CheckCircle2 size={18} />
-                Análisis de demostración completado
+                Análisis generado mediante {result.modelName}
               </div>
 
               <div className="ai-classification-grid">
-
                 <div className="ai-result-box">
-                  <span>Categoría</span>
+                  <span>Categoría sugerida</span>
                   <div>
                     <Server size={18} />
-                    <strong>{result.category}</strong>
-                  </div>
-                </div>
-
-                <div className="ai-result-box">
-                  <span>Prioridad asignada</span>
-                  <div>
-                    <AlertTriangle size={18} />
-                    <strong className={`priority-text ${priorityColors[result.priority]}`}>
-                      {priorityLabels[result.priority]}
+                    <strong>
+                      {result.suggestedCategory || "No determinada"}
                     </strong>
                   </div>
                 </div>
 
                 <div className="ai-result-box">
-                  <span>Impacto</span>
+                  <span>Prioridad sugerida</span>
                   <div>
-                    <ShieldAlert size={18} />
-                    <strong>{result.impact}</strong>
+                    <AlertTriangle size={18} />
+                    <strong
+                      className={`priority-text ${
+                        priorityColors[result.suggestedPriority || ""] || ""
+                      }`}
+                    >
+                      {priorityLabels[result.suggestedPriority || ""] ||
+                        result.suggestedPriority ||
+                        "No determinada"}
+                    </strong>
                   </div>
                 </div>
 
                 <div className="ai-result-box">
-                  <span>Urgencia</span>
+                  <span>Modelo utilizado</span>
                   <div>
-                    <Clock size={18} />
-                    <strong>{result.urgency}</strong>
+                    <BrainCircuit size={18} />
+                    <strong>{result.modelName}</strong>
                   </div>
                 </div>
 
+                <div className="ai-result-box">
+                  <span>Estado de revisión</span>
+                  <div>
+                    {reviewed ? (
+                      result.accepted ? (
+                        <CheckCircle2 size={18} />
+                      ) : (
+                        <XCircle size={18} />
+                      )
+                    ) : (
+                      <Clock size={18} />
+                    )}
+                    <strong>
+                      {reviewed
+                        ? result.accepted
+                          ? "Aceptado"
+                          : "Rechazado"
+                        : "Pendiente"}
+                    </strong>
+                  </div>
+                </div>
               </div>
 
               <div className="ai-confidence">
-
                 <div className="ai-confidence-heading">
-                  <span>Confianza ilustrativa de clasificación</span>
-                  <strong>{result.confidence}%</strong>
+                  <span>Confianza reportada por el modelo</span>
+                  <strong>{confidence}%</strong>
                 </div>
 
                 <div className="ai-confidence-track">
                   <div
                     className="ai-confidence-fill"
-                    style={{ width: `${result.confidence}%` }}
+                    style={{
+                      width: `${Math.min(100, Math.max(0, confidence))}%`,
+                    }}
                   />
                 </div>
 
                 <small>
-                  Valor de demostración, no calculado por un modelo real.
+                  Valor proporcionado por el servicio de IA; no representa
+                  una garantía de exactitud.
                 </small>
-
               </div>
 
               <div className="ai-explanation">
-
                 <div className="ai-section-title">
-                  <AlertTriangle size={18} />
-                  Justificación del análisis
+                  <Lightbulb size={18} />
+                  Explicación del análisis
                 </div>
-
-                <p>{result.justification}</p>
-
+                <p>{result.explanation || "Sin explicación disponible."}</p>
               </div>
 
-              <div className="ai-recommendations">
+              {!reviewed && (
+                <div className="ai-analysis-action">
+                  <button
+                    className="ai-run-button"
+                    onClick={() => handleReview(true)}
+                    disabled={reviewing}
+                  >
+                    {reviewing ? <Loader2 size={18} /> : <CheckCircle2 size={18} />}
+                    Aceptar recomendaciones
+                  </button>
 
-                <div className="ai-section-title">
-                  <Lightbulb size={19} />
-                  Recomendaciones técnicas
+                  <button
+                    className="ai-run-button"
+                    onClick={() => handleReview(false)}
+                    disabled={reviewing}
+                  >
+                    <XCircle size={18} />
+                    Rechazar
+                  </button>
                 </div>
-
-                {result.recommendation.map((recommendation, index) => (
-                  <div className="ai-recommendation-item" key={index}>
-                    <span>{index + 1}</span>
-                    <p>{recommendation}</p>
-                  </div>
-                ))}
-
-              </div>
+              )}
 
               <div className="ai-result-footer">
                 <span>
                   <Monitor size={15} />
-                  Incidencia: {selectedId}
+                  Incidencia: {selectedIncident?.ticketNumber}
                 </span>
 
                 <span>
-                  <CheckCircle2 size={15} />
-                  Resultado ilustrativo
+                  <Clock size={15} />
+                  {formatDate(result.createdAt)}
                 </span>
               </div>
-
             </div>
-
           )}
-
         </section>
-
       </div>
-
-      {/* INFORMACIÓN DEL PROCESO */}
 
       <div className="ai-process-info">
         <div>
@@ -428,18 +505,17 @@ export default function AIAnalysis() {
         </div>
 
         <section>
-          <strong>¿Cómo funcionará el análisis inteligente?</strong>
+          <strong>¿Cómo funciona el análisis inteligente?</strong>
           <p>
-            El backend recibirá la descripción de la incidencia,
-            ejecutará el modelo de Machine Learning o servicio de IA,
-            y devolverá la categoría, prioridad, justificación y
-            recomendaciones para su almacenamiento y consulta.
+            SmartIT envía la información de la incidencia al backend
+            Spring Boot. Este ejecuta el análisis mediante Groq,
+            almacena el resultado y permite que un administrador o
+            técnico acepte o rechace las recomendaciones.
           </p>
         </section>
 
-        <ArrowRight size={20} />
+        <Activity size={20} />
       </div>
-
     </div>
   );
 }

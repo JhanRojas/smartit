@@ -222,29 +222,38 @@ public class TicketService {
 
     // Convertir Entity a DTO
     private TicketResponse toResponse(Ticket ticket) {
-
+    
+        String assignedTechnicianName = assignmentRepository
+                .findByTicketIdAndUnassignedAtIsNull(ticket.getId())
+                .map(assignment ->
+                        assignment.getTechnician().getFirstName() + " "
+                        + assignment.getTechnician().getLastName())
+                .orElse(null);
+    
         return new TicketResponse(
                 ticket.getId(),
                 ticket.getTicketNumber(),
                 ticket.getTitle(),
                 ticket.getDescription(),
-
+    
                 ticket.getReporter().getId(),
                 ticket.getReporter().getFirstName() + " "
                         + ticket.getReporter().getLastName(),
-
+    
                 ticket.getCategory() != null
                         ? ticket.getCategory().getId() : null,
-
+    
                 ticket.getCategory() != null
                         ? ticket.getCategory().getName() : null,
-
+    
                 ticket.getStatus().getCode(),
                 ticket.getStatus().getName(),
-
+    
                 ticket.getPriority().getCode(),
                 ticket.getPriority().getName(),
-
+    
+                assignedTechnicianName,
+    
                 ticket.getResolution(),
                 ticket.getCreatedAt(),
                 ticket.getUpdatedAt()

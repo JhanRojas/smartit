@@ -20,11 +20,13 @@ public class TicketAssignmentService {
     private final UserRepository userRepository;
     private final TicketAssignmentRepository assignmentRepository;
     private final TicketHistoryService historyService;
+    private final TicketAccessService ticketAccessService;
 
     @Transactional
     public TicketAssignmentResponse assign(
             Long ticketId,
-            TicketAssignmentRequest request, String adminEmail) {
+            TicketAssignmentRequest request,
+            String adminEmail) {
 
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() ->
@@ -35,8 +37,8 @@ public class TicketAssignmentService {
                         new IllegalArgumentException("Técnico no encontrado"));
 
         User admin = userRepository.findByEmail(adminEmail)
-        .orElseThrow(() ->
-                new IllegalArgumentException("Administrador no encontrado"));
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Administrador no encontrado"));
 
         if (!"TECH".equals(technician.getRole().getCode())) {
             throw new IllegalArgumentException(
@@ -98,7 +100,13 @@ public class TicketAssignmentService {
     }
 
     @Transactional(readOnly = true)
-    public TicketAssignmentResponse findCurrentAssignment(Long ticketId) {
+    public TicketAssignmentResponse findCurrentAssignment(
+            Long ticketId,
+            String email) {
+
+        // ADMIN, TECH asignado y USER propietario pueden consultar
+        // la asignación de su incidencia.
+        ticketAccessService.validateTicketAccess(ticketId, email);
 
         TicketAssignment assignment = assignmentRepository
                 .findByTicketIdAndUnassignedAtIsNull(ticketId)

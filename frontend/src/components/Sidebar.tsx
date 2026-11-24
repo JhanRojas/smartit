@@ -6,18 +6,24 @@ import {
   Users,
   Settings,
   Headset,
-  ChevronLeft,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
 
-const menuItems = [
-  { title: "Dashboard", path: "/", icon: LayoutDashboard },
-  { title: "Incidencias", path: "/incidents", icon: Ticket },
-  { title: "Nueva incidencia", path: "/incidents/new", icon: PlusCircle },
-  { title: "Análisis IA", path: "/ai-analysis", icon: BrainCircuit },
-];
+import { NavLink } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
 
 export default function Sidebar() {
+  const { user } = useAuth();
+  const role = user?.role;
+
+  const menuItems = [
+    { title: "Dashboard", path: "/", icon: LayoutDashboard },
+    { title: "Incidencias", path: "/incidents", icon: Ticket },
+    { title: "Nueva incidencia", path: "/incidents/new", icon: PlusCircle },
+    ...(role === "ADMIN" || role === "TECH"
+      ? [{ title: "Análisis IA", path: "/ai-analysis", icon: BrainCircuit }]
+      : []),
+  ];
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -54,21 +60,23 @@ export default function Sidebar() {
         </nav>
       </div>
 
-      <div className="sidebar-section">
-        <span className="sidebar-label">ADMINISTRACIÓN</span>
+      {role === "ADMIN" && (
+        <div className="sidebar-section">
+          <span className="sidebar-label">ADMINISTRACIÓN</span>
 
-        <nav className="sidebar-nav">
-          <NavLink to="/users" className="nav-item">
-            <Users size={19} />
-            <span>Usuarios</span>
-          </NavLink>
+          <nav className="sidebar-nav">
+            <NavLink to="/users" className="nav-item">
+              <Users size={19} />
+              <span>Usuarios</span>
+            </NavLink>
 
-          <NavLink to="/settings" className="nav-item">
-            <Settings size={19} />
-            <span>Configuración</span>
-          </NavLink>
-        </nav>
-      </div>
+            <NavLink to="/settings" className="nav-item">
+              <Settings size={19} />
+              <span>Configuración</span>
+            </NavLink>
+          </nav>
+        </div>
+      )}
 
       <div className="sidebar-bottom">
         <div className="sidebar-help">

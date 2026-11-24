@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   Activity,
   Sparkles,
-  RotateCcw,
 } from "lucide-react";
 
 type Tab = "general" | "notifications" | "ai" | "system";

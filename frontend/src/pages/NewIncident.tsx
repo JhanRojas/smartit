@@ -1,36 +1,74 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   Send,
   Sparkles,
   FileText,
-  User,
   AlertCircle,
   CheckCircle2,
   ClipboardList,
 } from "lucide-react";
 
+import { catalogService, type Category, type Priority } from "../services/catalogService";
+import { ticketService } from "../services/ticketService";
+
 type IncidentForm = {
   title: string;
   description: string;
-  reporterEmail: string;
-  impact: string;
-  urgency: string;
+  categoryId: string;
+  priorityId: string;
 };
 
 const initialForm: IncidentForm = {
   title: "",
   description: "",
-  reporterEmail: "",
-  impact: "",
-  urgency: "",
+  categoryId: "",
+  priorityId: "",
 };
 
 export default function NewIncident() {
   const [form, setForm] = useState<IncidentForm>(initialForm);
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [priorities, setPriorities] = useState<Priority[]>([]);
+
+  const [loadingCatalogs, setLoadingCatalogs] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
   const [submitted, setSubmitted] = useState(false);
   const [ticketId, setTicketId] = useState("");
+
+  useEffect(() => {
+    const loadCatalogs = async () => {
+      try {
+        setLoadingCatalogs(true);
+        setError("");
+
+        const [categoriesData, prioritiesData] = await Promise.all([
+          catalogService.getCategories(),
+          catalogService.getPriorities(),
+        ]);
+
+        setCategories(categoriesData);
+        setPriorities(prioritiesData);
+      } catch (err) {
+        const apiError = err as {
+          response?: { data?: { message?: string } };
+        };
+
+        setError(
+          apiError.response?.data?.message ||
+          "No se pudieron cargar las categorías y prioridades."
+        );
+      } finally {
+        setLoadingCatalogs(false);
+      }
+    };
+
+    loadCatalogs();
+  }, []);
 
   const handleChange = (
     field: keyof IncidentForm,
@@ -42,21 +80,48 @@ export default function NewIncident() {
     }));
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    // Simulación temporal del registro.
-    // Posteriormente se reemplazará por una petición Axios al backend.
-    const newId = "INC-1025";
+    if (!form.priorityId) {
+      setError("Debes seleccionar una prioridad.");
+      return;
+    }
 
-    setTicketId(newId);
-    setSubmitted(true);
+    try {
+      setSubmitting(true);
+      setError("");
+
+      const createdTicket = await ticketService.createTicket({
+        title: form.title.trim(),
+        description: form.description.trim(),
+        categoryId: form.categoryId
+          ? Number(form.categoryId)
+          : null,
+        priorityId: Number(form.priorityId),
+      });
+
+      setTicketId(createdTicket.ticketNumber);
+      setSubmitted(true);
+    } catch (err) {
+      const apiError = err as {
+        response?: { data?: { message?: string } };
+      };
+
+      setError(
+        apiError.response?.data?.message ||
+        "No se pudo registrar la incidencia. Inténtalo nuevamente."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleReset = () => {
     setForm(initialForm);
     setSubmitted(false);
     setTicketId("");
+    setError("");
   };
 
   if (submitted) {
@@ -71,8 +136,7 @@ export default function NewIncident() {
 
           <p>
             Tu solicitud se ha registrado correctamente.
-            El sistema está preparado para realizar el análisis
-            y clasificación automática mediante IA.
+            El equipo de TI podrá analizarla y atenderla.
           </p>
 
           <div className="success-ticket">
@@ -83,9 +147,8 @@ export default function NewIncident() {
           <div className="success-info">
             <Sparkles size={19} />
             <span>
-              La clasificación, prioridad y recomendaciones
-              serán generadas por el servicio de inteligencia
-              artificial cuando se conecte el backend.
+              Puedes solicitar el análisis inteligente de esta
+              incidencia desde el módulo de inteligencia artificial.
             </span>
           </div>
 
@@ -125,10 +188,7 @@ export default function NewIncident() {
       </div>
 
       <form onSubmit={handleSubmit}>
-
         <div className="form-layout">
-
-          {/* FORMULARIO PRINCIPAL */}
 
           <div className="form-main">
 
@@ -195,122 +255,108 @@ export default function NewIncident() {
             <section className="content-card form-card">
 
               <div className="form-section-heading">
-                <div className="form-section-icon purple">
-                  <User size={20} />
-                </div>
-
-                <div>
-                  <h3>Datos del reportante</h3>
-                  <p>Información de contacto de quien registra el problema.</p>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="reporterEmail">
-                  Correo electrónico <span>*</span>
-                </label>
-
-                <input
-                  id="reporterEmail"
-                  type="email"
-                  placeholder="usuario@empresa.com"
-                  value={form.reporterEmail}
-                  onChange={(e) =>
-                    handleChange("reporterEmail", e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-            </section>
-
-            <section className="content-card form-card">
-
-              <div className="form-section-heading">
                 <div className="form-section-icon orange">
                   <AlertCircle size={20} />
                 </div>
 
                 <div>
-                  <h3>Impacto y urgencia</h3>
+                  <h3>Clasificación de la incidencia</h3>
                   <p>
-                    Ayuda a identificar el alcance y la necesidad
-                    de atención del problema.
+                    Selecciona la categoría y prioridad del problema.
                   </p>
                 </div>
               </div>
 
-              <div className="form-two-columns">
+              <div className="form-group">
+                <label htmlFor="categoryId">
+                  Categoría
+                </label>
 
-                <div className="form-group">
-                  <label htmlFor="impact">
-                    Impacto <span>*</span>
-                  </label>
+                <select
+                  id="categoryId"
+                  value={form.categoryId}
+                  onChange={(e) =>
+                    handleChange("categoryId", e.target.value)
+                  }
+                  disabled={loadingCatalogs}
+                >
+                  <option value="">
+                    {loadingCatalogs
+                      ? "Cargando categorías..."
+                      : "Seleccionar categoría"}
+                  </option>
 
-                  <select
-                    id="impact"
-                    value={form.impact}
-                    onChange={(e) =>
-                      handleChange("impact", e.target.value)
-                    }
-                    required
-                  >
-                    <option value="">Seleccionar impacto</option>
-                    <option value="HIGH">
-                      Alto - Afecta a toda la organización
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
                     </option>
-                    <option value="MEDIUM">
-                      Medio - Afecta a un área o grupo
-                    </option>
-                    <option value="LOW">
-                      Bajo - Afecta a un usuario
-                    </option>
-                  </select>
-                </div>
+                  ))}
+                </select>
 
-                <div className="form-group">
-                  <label htmlFor="urgency">
-                    Urgencia <span>*</span>
-                  </label>
-
-                  <select
-                    id="urgency"
-                    value={form.urgency}
-                    onChange={(e) =>
-                      handleChange("urgency", e.target.value)
-                    }
-                    required
-                  >
-                    <option value="">Seleccionar urgencia</option>
-                    <option value="HIGH">
-                      Alta - Requiere atención inmediata
-                    </option>
-                    <option value="MEDIUM">
-                      Media - Puede esperar algunas horas
-                    </option>
-                    <option value="LOW">
-                      Baja - Puede programarse
-                    </option>
-                  </select>
-                </div>
-
+                <small>
+                  Si no estás seguro, puedes dejar este campo sin seleccionar.
+                </small>
               </div>
+
+              <div className="form-group">
+                <label htmlFor="priorityId">
+                  Prioridad <span>*</span>
+                </label>
+
+                <select
+                  id="priorityId"
+                  value={form.priorityId}
+                  onChange={(e) =>
+                    handleChange("priorityId", e.target.value)
+                  }
+                  disabled={loadingCatalogs}
+                  required
+                >
+                  <option value="">
+                    {loadingCatalogs
+                      ? "Cargando prioridades..."
+                      : "Seleccionar prioridad"}
+                  </option>
+
+                  {priorities.map((priority) => (
+                    <option key={priority.id} value={priority.id}>
+                      {priority.name}
+                    </option>
+                  ))}
+                </select>
+
+                <small>
+                  Selecciona la prioridad que consideres adecuada.
+                </small>
+              </div>
+
             </section>
+
+            {error && (
+              <div className="form-error" role="alert">
+                <AlertCircle size={18} />
+                <span>{error}</span>
+              </div>
+            )}
 
             <div className="form-actions">
               <Link to="/incidents" className="secondary-button">
                 Cancelar
               </Link>
 
-              <button type="submit" className="primary-button">
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={submitting || loadingCatalogs}
+              >
                 <Send size={17} />
-                Registrar incidencia
+                {submitting
+                  ? "Registrando..."
+                  : "Registrar incidencia"}
               </button>
             </div>
 
           </div>
-
-          {/* PANEL INFORMATIVO */}
 
           <aside className="form-sidebar">
 
@@ -323,9 +369,8 @@ export default function NewIncident() {
               <h3>Análisis inteligente con IA</h3>
 
               <p>
-                SmartIT utilizará inteligencia artificial para
-                analizar automáticamente la información
-                proporcionada.
+                SmartIT utiliza inteligencia artificial para
+                analizar la información proporcionada.
               </p>
 
               <div className="ai-feature">
@@ -340,7 +385,7 @@ export default function NewIncident() {
 
               <div className="ai-feature">
                 <CheckCircle2 size={17} />
-                <span>Evaluación de impacto y urgencia</span>
+                <span>Evaluación de la incidencia</span>
               </div>
 
               <div className="ai-feature">
@@ -371,7 +416,6 @@ export default function NewIncident() {
           </aside>
 
         </div>
-
       </form>
     </div>
   );

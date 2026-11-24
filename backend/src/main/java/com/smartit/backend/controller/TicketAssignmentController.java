@@ -43,14 +43,18 @@ public class TicketAssignmentController {
     }
 
     @GetMapping("/current")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECH', 'USER')")
     public ResponseEntity<ApiResponse<TicketAssignmentResponse>> findCurrentAssignment(
-            @PathVariable Long ticketId) {
+            @PathVariable Long ticketId,
+            Authentication authentication) {
 
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "Asignación actual consultada correctamente",
-                        assignmentService.findCurrentAssignment(ticketId)
+                        assignmentService.findCurrentAssignment(
+                                ticketId,
+                                authentication.getName()
+                        )
                 )
         );
     }
