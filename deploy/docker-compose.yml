@@ -1,16 +1,17 @@
+name: smartit
+
 services:
-  postgres:
+  database:
     image: postgres:19-alpine
-    container_name: smartit-postgres
+    container_name: smartit-database
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "5432:5432"
     volumes:
-      - smartit_postgres_data:/var/lib/postgresql
+      - smartit-db-data:/var/lib/postgresql
+      - ../database/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -24,7 +25,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      DB_URL: jdbc:postgresql://database:5432/${POSTGRES_DB}
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
@@ -34,7 +35,7 @@ services:
       GROQ_BASE_URL: ${GROQ_BASE_URL}
       GROQ_MODEL: ${GROQ_MODEL}
     depends_on:
-      postgres:
+      database:
         condition: service_healthy
 
   frontend:
@@ -51,4 +52,4 @@ services:
       - backend
 
 volumes:
-  smartit_postgres_data:
+  smartit-db-data:

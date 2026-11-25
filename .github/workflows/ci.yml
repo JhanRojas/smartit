@@ -81,7 +81,7 @@ jobs:
             -U "$DB_USERNAME" \
             -d smartit_db \
             -v ON_ERROR_STOP=1 \
-            -f database/scripts/01_schema.sql
+            -f database/init/01_schema.sql
 
       - name: Configure Java
         uses: actions/setup-java@v4
