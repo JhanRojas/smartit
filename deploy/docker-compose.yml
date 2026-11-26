@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - smartit-db-data:/var/lib/postgresql
+      - database-data:/var/lib/postgresql
       - ../database/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
@@ -52,4 +52,4 @@ services:
       - backend
 
 volumes:
-  smartit-db-data:
+  database-data:
