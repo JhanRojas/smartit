@@ -76,7 +76,67 @@ SmartIT/
 └── README.md
 ```
 
-## 6. Requisitos de desarrollo
+## 5. Roles del sistema
+
+| Rol | Responsabilidades |
+|---|---|
+| ADMIN | Administración de usuarios, consulta de incidencias y asignación de técnicos. |
+| TECH | Atención de incidencias asignadas, comentarios y registro de soluciones. |
+| USER | Registro de incidencias, consulta y seguimiento de sus solicitudes. |
+
+## 6. API REST
+
+Principales recursos disponibles:
+
+| Recurso | Endpoint |
+|---|---|
+| Autenticación | `/api/v1/auth/login` |
+| Dashboard | `/api/v1/dashboard` |
+| Incidencias | `/api/v1/tickets` |
+| Mis incidencias | `/api/v1/tickets/my` |
+| Categorías | `/api/v1/categories` |
+| Prioridades | `/api/v1/priorities` |
+| Usuarios | `/api/v1/users` |
+| Comentarios | `/api/v1/tickets/{id}/comments` |
+| Historial | `/api/v1/tickets/{id}/history` |
+| Asignaciones | `/api/v1/tickets/{id}/assignments` |
+| Análisis IA | `/api/v1/tickets/{id}/ai-analysis` |
+
+Las operaciones están protegidas según los permisos definidos para cada rol.
+
+## 7. Despliegue local
+
+### 7.1. Configuración de variables
+
+En la raíz del proyecto se debe configurar las variables de entorno usando el archivo de ejemplo.
+
+[.env.example](./.env.example)
+
+### 7.2. Construir la solución
+
+Ejecutar el siguiente comando para construir todos los contenedores de docker.
+
+```bash
+docker compose --env-file .env -f .\docker-compose.yml up -d --build
+```
+
+### 7.3. Acceder a la aplicación
+
+Esperar unos minutos y acceder a la aplicación mediante la siguiente URL
+
+http://localhost:8081
+
+## 7. Despliegue en la nube
+
+Realizar un commit y automaticamente se creará un package en GitHub.
+
+Esperar unos minutos e ingresar a la siguiente URL pública:
+
+https://smartit-frontend.onrender.com
+
+## 8. Configuración del entorno de desarrollo
+
+### 8.1. Requisitos
 
 - Git.
 - Node.js y npm.
@@ -87,9 +147,7 @@ SmartIT/
 
 Docker y Docker Compose se utilizarán para los escenarios de ejecución y despliegue que correspondan.
 
-## 7. Configuración del entorno
-
-### 7.1 Frontend
+### 8.2 Frontend
 
 Ingresar a la carpeta:
 
@@ -115,7 +173,7 @@ Ejecutar:
 npm run dev
 ```
 
-### 7.2 Backend
+### 8.3 Backend
 
 Configurar las siguientes variables de entorno:
 
@@ -152,7 +210,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-### 7.3 Base de datos
+### 8.4 Base de datos
 
 Crear la base de datos PostgreSQL:
 
@@ -160,47 +218,21 @@ Crear la base de datos PostgreSQL:
 CREATE DATABASE smartit_db;
 ```
 
-Configurar el usuario y contraseña de acuerdo con las variables de entorno del backend.
+Inicializar el schema y las tablas usando el siguiente archivo:
 
-## 8. Roles del sistema
+[01_schema.sql](./database/init/01_schema.sql)
 
-| Rol | Responsabilidades |
-|---|---|
-| ADMIN | Administración de usuarios, consulta de incidencias y asignación de técnicos. |
-| TECH | Atención de incidencias asignadas, comentarios y registro de soluciones. |
-| USER | Registro de incidencias, consulta y seguimiento de sus solicitudes. |
-
-## 9. API REST
-
-Principales recursos disponibles:
-
-| Recurso | Endpoint |
-|---|---|
-| Autenticación | `/api/v1/auth/login` |
-| Dashboard | `/api/v1/dashboard` |
-| Incidencias | `/api/v1/tickets` |
-| Mis incidencias | `/api/v1/tickets/my` |
-| Categorías | `/api/v1/categories` |
-| Prioridades | `/api/v1/priorities` |
-| Usuarios | `/api/v1/users` |
-| Comentarios | `/api/v1/tickets/{id}/comments` |
-| Historial | `/api/v1/tickets/{id}/history` |
-| Asignaciones | `/api/v1/tickets/{id}/assignments` |
-| Análisis IA | `/api/v1/tickets/{id}/ai-analysis` |
-
-Las operaciones están protegidas según los permisos definidos para cada rol.
-
-## 10. Estrategia de trabajo con Git
+### 8.5 Estrategia de trabajo con Git
 
 El proyecto utiliza un repositorio compartido y una estrategia de ramas Feature.
 
-### Ramas
+**Ramas**
 
 - `main`: versión estable e integrada.
 - `feature/nombre-funcionalidad`: desarrollo de nuevas funcionalidades.
 - `fix/nombre-correccion`: corrección de errores.
 
-### Flujo de trabajo
+**Flujo de trabajo**
 
 1. Actualizar la rama main.
 2. Crear una rama feature.
@@ -224,16 +256,3 @@ git commit -m "feat: add new functionality"
 
 git push -u origin feature/nueva-funcionalidad
 ```
-
-
-## 11. Estado del proyecto
-
-Proyecto académico desarrollado para el curso **Herramientas de Desarrollo Profesional TIC**.
-
-Actualmente se cuenta con la integración funcional del frontend, backend, PostgreSQL y el servicio de inteligencia artificial.
-
-Las actividades de contenerización, automatización CI/CD y despliegue forman parte de la siguiente etapa del proyecto.
-
----
-
-**Repositorio:** [SmartIT - GitHub](https://github.com/JhanRojas/smartit)
